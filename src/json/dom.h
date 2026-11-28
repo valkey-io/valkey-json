@@ -441,6 +441,7 @@ JsonUtilCode dom_clear(JDocument *doc, const char *path, size_t &elements_cleare
  * Trim an array so that it becomes subarray [start, end], both inclusive.
  * If the array is empty, do nothing, return 0.
  * If start < 0, set it to 0.
+ * If stop < 0, count it from the end of the array.
  * If stop >= size, set it to size-1
  * If start >= size or start > stop, empty the array and return 0.
  *
