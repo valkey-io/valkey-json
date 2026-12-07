@@ -130,6 +130,26 @@ class TestRdb(JsonTestCase):
         client.execute_command('FLUSHDB')
         assert b'OK' == client.execute_command('DEBUG', 'RELOAD', 'NOSAVE')
 
+    def test_rdb_forkless_save_and_restore(self):
+        if os.environ.get("VALKEY_EXTERNAL_SERVER", "false").lower() == "true":
+            pytest.skip("Test starts its own server")
+        if not self.client.execute_command('CONFIG GET forkless-policy'):
+            pytest.skip("Server does not support forkless save")
+        args = {'loadmodule': os.getenv('MODULE_PATH'), "enable-debug-command": "local",
+                "forkless-infrastructure-enabled": "yes", "forkless-policy": "prefer-forkless"}
+        server, client = self.create_server(testdir=self.testdir, server_path=self.server_path, args=args)
+        assert b'OK' == client.execute_command('JSON.SET', 'store', '.', self.data_store)
+        digest = client.execute_command('DEBUG DIGEST')
+
+        client.execute_command('BGSAVE')
+        server.wait_for_save_done()
+        assert client.info('persistence')['rdb_last_bgsave_type'] == 'forkless'
+
+        assert b'OK' == client.execute_command('DEBUG', 'RELOAD', 'NOSAVE')
+        assert client.execute_command('DEBUG DIGEST') == digest
+        # Teardown only flushes the default server. ASAN reports documents still live at exit.
+        client.execute_command('FLUSHALL SYNC')
+
     def test_rdb_restore_legacy_array_oom_bounded(self):
         """
         Regression test for issue #107: legacy RDB load passed an untrusted array count
