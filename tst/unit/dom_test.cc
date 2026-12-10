@@ -2559,6 +2559,42 @@ TEST_F(DomTest, testArrTrim) {
     EXPECT_EQ(vec[0], 0);
 }
 
+TEST_F(DomTest, testArrTrimNegativeStop) {
+    const char *input = "{\"a\":[1,2,3,4]}";
+    JDocument *doc;
+    JsonUtilCode rc = dom_parse(nullptr, input, strlen(input), &doc);
+    EXPECT_EQ(rc, JSONUTIL_SUCCESS);
+
+    jsn::vector<size_t> vec;
+    bool is_v2_path;
+    ReplyBuffer oss;
+
+    // [0, -1] covers the whole array, so nothing is removed.
+    rc = dom_array_trim(doc, "$.a", 0, -1, vec, is_v2_path);
+    EXPECT_EQ(rc, JSONUTIL_SUCCESS);
+    EXPECT_TRUE(is_v2_path);
+    EXPECT_EQ(vec.size(), 1);
+    EXPECT_EQ(vec[0], 4);
+
+    // A negative stop is counted from the end of the array.
+    rc = dom_array_trim(doc, "$.a", 1, -2, vec, is_v2_path);
+    EXPECT_EQ(rc, JSONUTIL_SUCCESS);
+    EXPECT_EQ(vec.size(), 1);
+    EXPECT_EQ(vec[0], 2);
+
+    rc = dom_get_value_as_str(doc, "$.a", nullptr, oss, false);
+    EXPECT_EQ(rc, JSONUTIL_SUCCESS);
+    EXPECT_STREQ(GetString(&oss), "[[2,3]]");
+
+    // A stop before the start of the array empties it.
+    rc = dom_array_trim(doc, "$.a", 0, -5, vec, is_v2_path);
+    EXPECT_EQ(rc, JSONUTIL_SUCCESS);
+    EXPECT_EQ(vec.size(), 1);
+    EXPECT_EQ(vec[0], 0);
+
+    dom_free_doc(doc);
+}
+
 TEST_F(DomTest, testArrTrim_v2path) {
     const char *input = "[ [\"Marry\", \"Bob\", \"Tom\"], [\"Peter\", \"Carol\"], [\"Jane\"], [] ]";
     JDocument *doc;
