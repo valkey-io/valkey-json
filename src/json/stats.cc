@@ -115,8 +115,8 @@ unsigned long long jsonstats_get_max_depth_ever_seen() {
 }
 
 void jsonstats_update_max_depth_ever_seen(const size_t max_depth) {
-    if (max_depth > jsonstats.max_depth_ever_seen) {
-        jsonstats.max_depth_ever_seen = max_depth;
+    unsigned long long cur = jsonstats.max_depth_ever_seen;
+    while (max_depth > cur && !jsonstats.max_depth_ever_seen.compare_exchange_weak(cur, max_depth)) {
     }
 }
 
@@ -125,8 +125,8 @@ unsigned long long jsonstats_get_max_size_ever_seen() {
 }
 
 void jsonstats_update_max_size_ever_seen(const size_t max_size) {
-    if (max_size > jsonstats.max_size_ever_seen) {
-        jsonstats.max_size_ever_seen = max_size;
+    unsigned long long cur = jsonstats.max_size_ever_seen;
+    while (max_size > cur && !jsonstats.max_size_ever_seen.compare_exchange_weak(cur, max_size)) {
     }
 }
 
