@@ -49,6 +49,11 @@
 #define DOCUMENT_TYPE_NAME "ReJSON-RL"
 #define DOCUMENT_TYPE_ENCODING_VERSION 3   /* Currently support 1 or 3 */
 
+/* Defined in valkeymodule.h from Valkey 9.0; kept here to build against older headers. */
+#ifndef VALKEYMODULE_OPTIONS_HANDLE_ATOMIC_SLOT_MIGRATION
+#define VALKEYMODULE_OPTIONS_HANDLE_ATOMIC_SLOT_MIGRATION (1 << 5)
+#endif
+
 /* Defined in valkeymodule.h from Valkey 9.2; kept here to build against older headers. */
 #ifndef VALKEYMODULE_OPTIONS_HANDLE_FORKLESS
 #define VALKEYMODULE_OPTIONS_HANDLE_FORKLESS (1 << 6)
@@ -2835,6 +2840,11 @@ extern "C" int ValkeyModule_OnLoad(ValkeyModuleCtx *ctx) {
     // Indicate that we can handle I/O errors ourself and repl async load.
     // https://valkey.io/topics/modules-api-ref/#ValkeyModule_SetModuleOptions
     int options = VALKEYMODULE_OPTIONS_HANDLE_IO_ERRORS | VALKEYMODULE_OPTIONS_HANDLE_REPL_ASYNC_LOAD;
+    // Atomic slot migration exists from Valkey 9.0, and the server refuses it while a loaded module
+    // has not opted in. A document reaches the target as the JSON.SET that DocumentType_AofRewrite emits.
+    if (ValkeyModule_GetServerVersion() >= 0x00090000) {
+        options |= VALKEYMODULE_OPTIONS_HANDLE_ATOMIC_SLOT_MIGRATION;
+    }
     // Forkless save exists from Valkey 9.2.
     if (ValkeyModule_GetServerVersion() >= 0x00090200) {
         options |= VALKEYMODULE_OPTIONS_HANDLE_FORKLESS;
