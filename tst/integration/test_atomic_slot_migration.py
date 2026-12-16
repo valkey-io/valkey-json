@@ -212,3 +212,35 @@ class TestAtomicSlotMigration(JsonTestCase):
         # The limit still holds for clients of the target.
         with pytest.raises(ResponseError, match="limit"):
             target.execute_command("JSON.SET", "doc:too-large", "$", json.dumps(list(range(LARGE_ARRAY_LENGTH))))
+
+    def test_atomic_slot_migration_to_target_with_lower_path_limit(self):
+        """
+        Unlike json.max-document-size, json.max-path-limit also holds for commands from a migration, as it
+        does for commands from a primary. A target that cannot hold a document fails the migration, and
+        the source keeps the slots and every document.
+        """
+        source, target = self.start_cluster(target_args={"json.max-path-limit": "16"})
+        self.load_documents(source)
+        deep_document = "[" * 32 + "]" * 32
+        assert source.execute_command("JSON.SET", "doc:deep", "$", deep_document) == b"OK"
+        expected = self.documents(source)
+        num_keys = len(self.document_keys()) + 1
+        target_id = _text(target.execute_command("CLUSTER", "MYID"))
+
+        assert source.execute_command("CLUSTER", "MIGRATESLOTS", "SLOTSRANGE", *ALL_SLOTS, "NODE", target_id) == b"OK"
+        for client in (source, target):
+            wait_for_true(lambda: self.migration_states(client) == ["failed"], timeout=60)
+
+        # The target dropped what it had loaded, and the source still owns and holds everything.
+        wait_for_equal(lambda: target.execute_command("DBSIZE"), 0, timeout=30)
+        wait_for_equal(lambda: self.num_documents(target), 0, timeout=30)
+        assert self.documents(source) == expected
+        assert source.execute_command("JSON.GET", "doc:deep") == deep_document.encode()
+        assert self.num_documents(source) == num_keys
+
+        # The same slots can be migrated once the target accepts the document.
+        target.execute_command("CONFIG", "SET", "json.max-path-limit", 128)
+        self.migrate_all_slots(source, target)
+        assert self.documents(target) == expected
+        assert target.execute_command("JSON.GET", "doc:deep") == deep_document.encode()
+        assert self.num_documents(target) == num_keys
