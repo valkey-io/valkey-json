@@ -23,6 +23,14 @@ class TestAtomicSlotMigration(JsonTestCase):
     module's count of them that is kept outside of the keyspace, follow the slots.
     """
 
+    def teardown(self):
+        # The base class only flushes the default server. ASAN reports documents still live at exit.
+        try:
+            for server in self.server_list:
+                server.client.execute_command("FLUSHALL SYNC")
+        finally:
+            super(TestAtomicSlotMigration, self).teardown()
+
     def start_cluster(self, target_args=None):
         """Starts two cluster enabled servers, the first one owning every slot, and returns their clients."""
         if os.environ.get("VALKEY_EXTERNAL_SERVER", "false").lower() == "true":
