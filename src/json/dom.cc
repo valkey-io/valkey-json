@@ -1130,6 +1130,9 @@ STATIC void internal_array_trim(JValue &arrVal, int64_t start, int64_t stop, siz
     // if start < 0, set it to 0.
     if (start < 0) start = 0;
 
+    // if stop < 0, count it from the end of the array.
+    if (stop < 0) stop = size + stop;
+
     // if stop >= size, set it to size-1
     if (stop >= size) stop = size - 1;
 
