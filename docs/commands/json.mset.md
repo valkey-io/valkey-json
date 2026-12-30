@@ -1,4 +1,6 @@
-Set JSON values for multiple keys. The operation is atomic. Either all values are set or none is set.
+Set JSON values for multiple keys. Every key, path and value is checked against the current documents before any value is set. If any check fails, the command returns an error and no value is set.
+
+Values are then set in order. If the same key appears more than once, each later value is checked again against the document as changed by the earlier ones. If that check fails, the later value is skipped and the rest are still set. For example, its path may no longer exist, or the document may now exceed `json.max-document-size` or `json.max-path-limit`.
 
 * If the path calls for an object member:
     * If the parent element does not exist, the command will return NONEXISTENT error.
@@ -16,8 +18,8 @@ Set JSON values for multiple keys. The operation is atomic. Either all values ar
 
 ## Reply
 
-* `OK` if the operation was successful.
-* Error: If the operation failed.
+* `OK` on success, including when a later value for a repeated key was skipped. A reply of `OK` does not mean every value was set.
+* Error: If any key, path or value fails the check. No value is set.
 
 ## Examples
 
